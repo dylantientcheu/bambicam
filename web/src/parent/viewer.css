@@ -42,9 +42,16 @@
 .viewer-toolbar .icon-button {
   color: #fff;
 }
-.viewer-toolbar .icon-button:hover,
 .viewer-toolbar .icon-button[aria-pressed='true'] {
   background: #ffffff1a;
+}
+.viewer-toolbar .icon-button:active:not(:disabled) {
+  background: #ffffff2e;
+}
+@media (hover: hover) and (pointer: fine) {
+  .viewer-toolbar .icon-button:hover {
+    background: #ffffff1a;
+  }
 }
 .viewer-meter {
   position: absolute;

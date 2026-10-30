@@ -5,5 +5,7 @@
   --purple: #6d5798;
   --lavender: #e8e0f2;
   --green: #4b6e5c;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }

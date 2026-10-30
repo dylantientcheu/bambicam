@@ -427,6 +427,10 @@ export function App() {
 
   const watching = running && role === 'parent';
   const paired = stage === 'live';
+  // Keyed so each screen change replays the entry motion.
+  const screen = !role ? 'welcome'
+    : role === 'baby' ? (running ? 'baby-live' : 'baby-setup')
+    : pendingPairing ? 'servers' : running ? 'watching' : secret ? 'connect' : 'find';
   const mediaSettings = (
     <label class="field">
       Monitoring mode
@@ -611,220 +615,222 @@ export function App() {
         {paired && !signalingReady && !watching && (
           <p class="notice">Monitoring continues. Connection setup is unavailable; retrying in the background.</p>
         )}
-        {!role ? (
-          <div class="welcome">
-            <div class="intro">
-              <h1>A little closer.<br />Even from the next room.</h1>
-              <p>Choose what this device will do.</p>
-            </div>
-            <div class="role-picker">
-              <button
-                class="role-choice baby-choice"
-                onClick={() => {
-                  setRole('baby');
-                  setError('');
-                }}
-              >
-                <span class="role-icon">
-                  <Icon name="baby" size={34} />
-                </span>
-                <span class="role-copy">
-                  <strong>Baby unit</strong>
-                  <span>Set up the camera</span>
-                </span>
-                <Icon name="arrow-up-right" size={20} />
-              </button>
-              <button
-                class="role-choice parent-choice"
-                onClick={() => {
-                  if (saved) useSaved();
-                  else {
-                    setRole('parent');
+        <div class="screen" key={screen}>
+          {!role ? (
+            <div class="welcome">
+              <div class="intro">
+                <h1>A little closer.<br />Even from the next room.</h1>
+                <p>Choose what this device will do.</p>
+              </div>
+              <div class="role-picker">
+                <button
+                  class="role-choice baby-choice"
+                  onClick={() => {
+                    setRole('baby');
                     setError('');
-                  }
-                }}
-              >
-                <span class="role-icon">
-                  <Icon name="parent" size={34} />
-                </span>
-                <span class="role-copy">
-                  <strong>Parent unit</strong>
-                  <span>{saved ? 'Watch baby' : 'Connect to baby'}</span>
-                </span>
-                <Icon name="arrow-up-right" size={20} />
-              </button>
+                  }}
+                >
+                  <span class="role-icon">
+                    <Icon name="baby" size={34} />
+                  </span>
+                  <span class="role-copy">
+                    <strong>Baby unit</strong>
+                    <span>Set up the camera</span>
+                  </span>
+                  <Icon name="arrow-up-right" size={20} />
+                </button>
+                <button
+                  class="role-choice parent-choice"
+                  onClick={() => {
+                    if (saved) useSaved();
+                    else {
+                      setRole('parent');
+                      setError('');
+                    }
+                  }}
+                >
+                  <span class="role-icon">
+                    <Icon name="parent" size={34} />
+                  </span>
+                  <span class="role-copy">
+                    <strong>Parent unit</strong>
+                    <span>{saved ? 'Watch baby' : 'Connect to baby'}</span>
+                  </span>
+                  <Icon name="arrow-up-right" size={20} />
+                </button>
+              </div>
+              <p class="privacy-note">
+                <a
+                  href="https://github.com/dylantientcheu/bambicam/blob/main/docs/PRIVACY.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name="lock" size={15} /> Privacy first.
+                </a>
+                <a
+                  href="https://github.com/dylantientcheu/bambicam"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open source on GitHub <Icon name="arrow-up-right" size={15} />
+                </a>
+              </p>
             </div>
-            <p class="privacy-note">
-              <a
-                href="https://github.com/dylantientcheu/bambicam/blob/main/docs/PRIVACY.md"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="lock" size={15} /> Privacy first.
-              </a>
-              <a
-                href="https://github.com/dylantientcheu/bambicam"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open source on GitHub <Icon name="arrow-up-right" size={15} />
-              </a>
-            </p>
-          </div>
-        ) : role === 'baby' ? (
-          running ? (
-            <>
-              {joinRejected && (
-                <div class="notice" role="alert">
-                  <p>
-                    The relay reported another device trying to join. If this wasn’t you,
-                    create a new pairing code and scan it with your parent phone.
+          ) : role === 'baby' ? (
+            running ? (
+              <>
+                {joinRejected && (
+                  <div class="notice" role="alert">
+                    <p>
+                      The relay reported another device trying to join. If this wasn’t you,
+                      create a new pairing code and scan it with your parent phone.
+                    </p>
+                    <button class="text-button" onClick={retry}>New pairing code</button>
+                    <button class="text-button" onClick={() => setJoinRejected(false)}>Dismiss</button>
+                  </div>
+                )}
+                {capture !== 'live' && (
+                  <p class="notice" data-capture={capture}>
+                    {capture === 'paused'
+                      ? mode === 'audio'
+                        ? 'Microphone paused by the system. Bring this app to the front.'
+                        : 'Camera paused by the system. Bring this app to the front.'
+                      : mode === 'audio' ? 'Restarting microphone…' : 'Restarting camera and microphone…'}
                   </p>
-                  <button class="text-button" onClick={retry}>New pairing code</button>
-                  <button class="text-button" onClick={() => setJoinRejected(false)}>Dismiss</button>
-                </div>
-              )}
-              {capture !== 'live' && (
-                <p class="notice" data-capture={capture}>
-                  {capture === 'paused'
-                    ? mode === 'audio'
-                      ? 'Microphone paused by the system. Bring this app to the front.'
-                      : 'Camera paused by the system. Bring this app to the front.'
-                    : mode === 'audio' ? 'Restarting microphone…' : 'Restarting camera and microphone…'}
-                </p>
-              )}
-              <div class={`monitor-layout ${!showCode ? 'is-paired' : ''}`}>
-                <div class="baby-picture">
-                  <Video stream={local} local audioOnly={mode === 'audio'} />
-                  {paired && (
-                    <div class="baby-tools">
-                      <NightMode connected={paired && capture === 'live' && !optionsOpen && !showCode && !joinRejected} />
-                    </div>
+                )}
+                <div class={`monitor-layout ${!showCode ? 'is-paired' : ''}`}>
+                  <div class="baby-picture">
+                    <Video stream={local} local audioOnly={mode === 'audio'} />
+                    {paired && (
+                      <div class="baby-tools">
+                        <NightMode connected={paired && capture === 'live' && !optionsOpen && !showCode && !joinRejected} />
+                      </div>
+                    )}
+                  </div>
+                  {showCode && (
+                    <aside class="pairing-panel">
+                      <h1>Pair your phones.</h1>
+                      <p>Scan with your other phone.</p>
+                      <PairingCode url={pairingUrl(secret, relay, pageUrl, stun)} />
+                      <p>Anyone with this code can connect. Only share it with your parent device.</p>
+                    </aside>
                   )}
                 </div>
-                {showCode && (
-                  <aside class="pairing-panel">
-                    <h1>Pair your phones.</h1>
-                    <p>Scan with your other phone.</p>
-                    <PairingCode url={pairingUrl(secret, relay, pageUrl, stun)} />
-                    <p>Anyone with this code can connect. Only share it with your parent device.</p>
-                  </aside>
-                )}
-              </div>
-              <ScreenAwake active={stage !== 'ended'} />
-            </>
-          ) : (
-            <div class="setup-panel">
-              <span class="setup-illustration">
-                <Icon name="baby" size={58} />
-              </span>
-              <h1>Baby camera</h1>
-              <p>Leave this phone with your little one.</p>
-              {mediaSettings}
-              <button class="button" disabled={!secure || busy} onClick={startBaby}>
-                {mode === 'audio' ? (busy ? 'Allow microphone…' : 'Start microphone')
-                  : (busy ? 'Allow camera & microphone…' : 'Start camera & microphone')}
-              </button>
-            </div>
-          )
-        ) : pendingPairing ? (
-          <div class="setup-panel">
-            <h1>This code uses different servers.</h1>
-            <p>
-              Their operators can see your IP address and connection timing. Continue only if
-              these match the settings on your baby phone.
-            </p>
-            <p>Relay: {pendingPairing.relay}</p>
-            <p>STUN: {pendingPairing.stun || 'Off'}</p>
-            <button class="button" disabled={!secure} onClick={() => acceptPairing(pendingPairing)}>
-              Use these servers
-            </button>
-            <button class="text-button" onClick={reset}>Cancel</button>
-          </div>
-        ) : running ? (
-          <>
-            <ParentViewer
-              stream={stage === 'ended' ? null : remote}
-              status={labels[stage]}
-              live={paired}
-              notice={error}
-              mode={remoteMode}
-              signalingReady={signalingReady}
-            />
-            <ScreenAwake active={stage !== 'ended'} />
-            {stage === 'ended' && (
-              <button class="button secondary retry-button" onClick={retry}>
-                Try connecting again
-              </button>
-            )}
-          </>
-        ) : (
-          <div class="setup-panel parent-setup">
-            {secret ? (
-              <>
-                <span class="setup-illustration">
-                  <Icon name="parent" size={58} />
-                </span>
-                <h1>Baby camera</h1>
-                {saved?.secret !== secret && (
-                  <label class="remember-choice">
-                    <input
-                      type="checkbox"
-                      checked={remember}
-                      onChange={(event) => setRemember(event.currentTarget.checked)}
-                    />{' '}
-                    Remember this baby unit
-                  </label>
-                )}
-                <button class="button" disabled={!secure} onClick={startParent}>
-                  Connect to baby
-                </button>
-                <button class="text-button" onClick={() => setSecret('')}>
-                  Use a different code
-                </button>
+                <ScreenAwake active={stage !== 'ended'} />
               </>
             ) : (
-              <>
+              <div class="setup-panel">
                 <span class="setup-illustration">
-                  <Icon name="scan" size={54} />
+                  <Icon name="baby" size={58} />
                 </span>
-                <h1>Find your baby camera.</h1>
-                <p>Scan the code on the baby phone.</p>
-                {scanning ? (
-                  <Scanner onScan={readCode} onCancel={() => setScanning(false)} />
-                ) : (
-                  <button class="button" disabled={!secure} onClick={() => setScanning(true)}>
-                    <Icon name="scan" size={20} /> Scan pairing code
-                  </button>
-                )}
-                <details class="paste-link">
-                  <summary>Have a pairing link?</summary>
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      readCode(link);
-                    }}
-                  >
-                    <label class="field">
-                      Pairing link
+                <h1>Baby camera</h1>
+                <p>Leave this phone with your little one.</p>
+                {mediaSettings}
+                <button class="button" disabled={!secure || busy} onClick={startBaby}>
+                  {mode === 'audio' ? (busy ? 'Allow microphone…' : 'Start microphone')
+                    : (busy ? 'Allow camera & microphone…' : 'Start camera & microphone')}
+                </button>
+              </div>
+            )
+          ) : pendingPairing ? (
+            <div class="setup-panel">
+              <h1>This code uses different servers.</h1>
+              <p>
+                Their operators can see your IP address and connection timing. Continue only if
+                these match the settings on your baby phone.
+              </p>
+              <p>Relay: {pendingPairing.relay}</p>
+              <p>STUN: {pendingPairing.stun || 'Off'}</p>
+              <button class="button" disabled={!secure} onClick={() => acceptPairing(pendingPairing)}>
+                Use these servers
+              </button>
+              <button class="text-button" onClick={reset}>Cancel</button>
+            </div>
+          ) : running ? (
+            <>
+              <ParentViewer
+                stream={stage === 'ended' ? null : remote}
+                status={labels[stage]}
+                live={paired}
+                notice={error}
+                mode={remoteMode}
+                signalingReady={signalingReady}
+              />
+              <ScreenAwake active={stage !== 'ended'} />
+              {stage === 'ended' && (
+                <button class="button secondary retry-button" onClick={retry}>
+                  Try connecting again
+                </button>
+              )}
+            </>
+          ) : (
+            <div class="setup-panel parent-setup">
+              {secret ? (
+                <>
+                  <span class="setup-illustration">
+                    <Icon name="parent" size={58} />
+                  </span>
+                  <h1>Baby camera</h1>
+                  {saved?.secret !== secret && (
+                    <label class="remember-choice">
                       <input
-                        type="text"
-                        value={link}
-                        onInput={(event) => setLink(event.currentTarget.value)}
-                        autoComplete="off"
-                        spellcheck={false}
-                        placeholder="Paste the link"
-                      />
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(event) => setRemember(event.currentTarget.checked)}
+                      />{' '}
+                      Remember this baby unit
                     </label>
-                    <button class="button secondary" disabled={!link.trim()}>
-                      Use pairing link
+                  )}
+                  <button class="button" disabled={!secure} onClick={startParent}>
+                    Connect to baby
+                  </button>
+                  <button class="text-button" onClick={() => setSecret('')}>
+                    Use a different code
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span class="setup-illustration">
+                    <Icon name="scan" size={54} />
+                  </span>
+                  <h1>Find your baby camera.</h1>
+                  <p>Scan the code on the baby phone.</p>
+                  {scanning ? (
+                    <Scanner onScan={readCode} onCancel={() => setScanning(false)} />
+                  ) : (
+                    <button class="button" disabled={!secure} onClick={() => setScanning(true)}>
+                      <Icon name="scan" size={20} /> Scan pairing code
                     </button>
-                  </form>
-                </details>
-              </>
-            )}
-          </div>
-        )}
+                  )}
+                  <details class="paste-link">
+                    <summary>Have a pairing link?</summary>
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        readCode(link);
+                      }}
+                    >
+                      <label class="field">
+                        Pairing link
+                        <input
+                          type="text"
+                          value={link}
+                          onInput={(event) => setLink(event.currentTarget.value)}
+                          autoComplete="off"
+                          spellcheck={false}
+                          placeholder="Paste the link"
+                        />
+                      </label>
+                      <button class="button secondary" disabled={!link.trim()}>
+                        Use pairing link
+                      </button>
+                    </form>
+                  </details>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

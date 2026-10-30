@@ -118,6 +118,21 @@ main {
   grid-template-columns: 1fr 1fr;
   gap: 18px;
 }
+.role-choice,
+.button,
+.icon-button,
+.menu-row,
+.menu-section > summary {
+  transition: background-color 150ms ease, transform 220ms var(--ease-out);
+}
+/* Press in fast so it shows during a short tap; release slower. */
+.role-choice:active,
+.button:active:not(:disabled),
+.icon-button:active:not(:disabled),
+.menu-row:active,
+.menu-section > summary:active {
+  transition-duration: 60ms, 80ms;
+}
 .role-choice {
   display: grid;
   grid-template-columns: 1fr 24px;
@@ -129,7 +144,6 @@ main {
   padding: 32px;
   text-align: left;
   color: var(--purple);
-  transition: background-color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .baby-choice {
   background: var(--lavender);
@@ -139,7 +153,13 @@ main {
   box-shadow: inset 0 0 0 1px #e5dfed;
 }
 .role-choice:active:not(:focus-visible) {
-  transform: scale(0.985);
+  transform: scale(0.97);
+}
+.baby-choice:active {
+  background: #dfd4ee;
+}
+.parent-choice:active {
+  background: #f8f5fc;
 }
 @media (hover: hover) and (pointer: fine) {
   .baby-choice:hover {
@@ -242,10 +262,9 @@ main {
   color: #fff;
   font-weight: 600;
   font-size: 15px;
-  transition: background-color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .button:active:not(:focus-visible):not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 .button.secondary {
   background: #fff;
@@ -283,10 +302,10 @@ main {
   background: transparent;
   color: var(--purple);
   flex-shrink: 0;
-  transition: background-color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .icon-button:active:not(:focus-visible):not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.9);
+  background: #6d57981a;
 }
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover:not(:disabled) {
@@ -361,6 +380,38 @@ summary {
   cursor: pointer;
   color: var(--muted);
 }
+/* Smooth open/close where height can animate to auto; elsewhere it snaps. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 280ms var(--ease-out), opacity 200ms ease,
+      content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+.screen {
+  animation: screen-in 320ms var(--ease-out) backwards;
+}
+.is-watching .screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 .paste-link {
   margin-top: 22px;
   text-align: left;
@@ -385,18 +436,39 @@ summary {
   overscroll-behavior: contain;
   opacity: 0;
   transform: translateY(6px) scale(0.985);
-  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 .options-sheet[open] {
   opacity: 1;
   transform: translateY(0) scale(1);
-  @starting-style {
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-  }
+}
+/* AppMenu adds .is-closing and waits for the transition before close(). */
+.options-sheet.is-closing {
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
 }
 .options-sheet::backdrop {
   background: #28213255;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.options-sheet[open]::backdrop {
+  opacity: 1;
+}
+.options-sheet.is-closing::backdrop {
+  opacity: 0;
+}
+@starting-style {
+  .options-sheet[open] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  .options-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+.sheet-handle {
+  display: none;
 }
 .sheet-content {
   padding: 18px 22px 24px;
@@ -422,7 +494,6 @@ summary {
   color: var(--ink);
   font-size: 15px;
   list-style: none;
-  transition: background-color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .menu-section > summary::-webkit-details-marker {
   display: none;
@@ -436,6 +507,7 @@ summary {
   border-right: 1.5px solid var(--muted);
   border-bottom: 1.5px solid var(--muted);
   transform: rotate(45deg);
+  transition: transform 240ms var(--ease-out);
 }
 .menu-section[open] > summary::after {
   transform: rotate(225deg);
@@ -445,8 +517,9 @@ summary {
   flex-shrink: 0;
   color: var(--purple);
 }
-.menu-row:active:not(:focus-visible) {
-  transform: scale(0.99);
+.menu-row:active,
+.menu-section > summary:active {
+  background: var(--paper);
 }
 @media (hover: hover) and (pointer: fine) {
   .menu-row:hover,
@@ -543,6 +616,9 @@ summary {
 }
 .baby-tools > .icon-button {
   color: white;
+}
+.baby-tools > .icon-button:active:not(:disabled) {
+  background: #ffffff2e;
 }
 .pairing-panel {
   text-align: center;
@@ -661,6 +737,15 @@ summary {
 .night-mode::backdrop {
   background: #020203;
 }
+.night-mode[open],
+.night-mode[open]::backdrop {
+  animation: dim-in 600ms ease backwards;
+}
+@keyframes dim-in {
+  from {
+    opacity: 0;
+  }
+}
 .night-mode button {
   width: 100%;
   height: 100%;
@@ -734,9 +819,47 @@ summary {
     max-height: 85dvh;
     margin: auto 0 0;
     border-radius: 26px 26px 0 0;
+    opacity: 1;
+    transform: translateY(100%);
+    transition: transform 240ms var(--ease-sheet);
+  }
+  .options-sheet[open] {
+    transform: translateY(var(--drag, 0px));
+    transition-duration: 380ms;
+  }
+  .options-sheet.is-closing {
+    opacity: 1;
+    transform: translateY(100%);
+    transition-duration: 240ms;
+  }
+  .options-sheet.is-dragging {
+    transition: none;
+  }
+  @starting-style {
+    .options-sheet[open] {
+      opacity: 1;
+      transform: translateY(100%);
+    }
   }
   .sheet-content {
-    padding: 16px 22px max(24px, env(safe-area-inset-bottom));
+    padding: 0 22px max(24px, env(safe-area-inset-bottom));
+  }
+  .sheet-grab {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: 0 -22px;
+    padding: 8px 22px 0;
+    background: #fbfaff;
+    touch-action: none;
+  }
+  .sheet-handle {
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 0 auto 6px;
+    border-radius: 3px;
+    background: #d6cee2;
   }
   .brand {
     font-size: 22px;
@@ -769,14 +892,7 @@ summary {
   *::before,
   *::after {
     transition: none !important;
+    animation: none !important;
     scroll-behavior: auto !important;
-  }
-  .options-sheet[open] {
-    opacity: 1;
-    transform: none;
-    @starting-style {
-      opacity: 1;
-      transform: none;
-    }
   }
 }
