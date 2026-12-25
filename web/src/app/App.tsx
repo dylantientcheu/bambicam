@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PairingCode } from '../baby/PairingCode';
+import { Finder } from '../parent/Finder';
 import { Scanner } from '../parent/Scanner';
 import { connectMonitor, type MonitorHandle, type Stage } from '../rtc/monitor';
 import type { Path } from '../rtc/peer';
@@ -24,6 +25,7 @@ import {
   validateRelay,
 } from '../signal/pairing';
 import type { Role } from '../signal/crypto';
+import { waitForParent, type PairRequest } from '../signal/lobby';
 import { Brand, Icon } from '../ui/icons';
 import { Video } from '../ui/Video';
 import { ParentViewer } from '../parent/ParentViewer';
@@ -31,7 +33,7 @@ import { InstallApp } from './InstallApp';
 import { ScreenAwake } from './ScreenAwake';
 import { retireOfflineCache } from './retireOfflineCache';
 import { DEFAULT_STUN, validateStun } from '../rtc/ice';
-import { forgetRemembered, loadRemembered, saveRemembered } from './remembered';
+import { forgetRemembered, loadRemembered, saveRemembered, type RememberedPairing } from './remembered';
 import { NightMode } from '../baby/NightMode';
 import { AppMenu } from './AppMenu';
 import { IconButton } from '../ui/IconButton';
@@ -47,11 +49,15 @@ const initial = (() => {
     return { error: (error as Error).message };
   }
 })();
-const rememberedOnOpen = loadRemembered(pageUrl);
-const initialPairing = initial.pairing ?? (initial.error ? null : rememberedOnOpen);
-const trustedServers = rememberedOnOpen ?? {
+const rememberedOnOpen = loadRemembered(pageUrl, 'parent');
+const babyOnOpen = loadRemembered(pageUrl, 'baby');
+// Opening the app resumes the last paired role; a scanned link always wins.
+const resumeBaby = !initial.pairing && !initial.error && !!babyOnOpen
+  && (babyOnOpen.last ?? 0) >= (rememberedOnOpen?.last ?? 0);
+const initialPairing = initial.pairing ?? (initial.error || resumeBaby ? null : rememberedOnOpen);
+const trustedServers = (resumeBaby ? babyOnOpen : rememberedOnOpen) ?? {
   relay: import.meta.env.VITE_RELAY_URL ?? defaultRelay(pageUrl),
-  stun: import.meta.env.VITE_STUN_URL ?? DEFAULT_STUN,
+  stun: import.meta.env.VITE_STUN_URL ?? '',
 };
 const initialPending = initial.pairing && needsServerApproval(initial.pairing, trustedServers)
   ? initial.pairing : null;
@@ -67,7 +73,9 @@ const labels: Record<Stage, string> = {
 export function App() {
   const secure =
     window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && !!crypto.subtle;
-  const [role, setRole] = useState<Role | null>(initialPairing || initial.error ? 'parent' : null);
+  const [role, setRole] = useState<Role | null>(
+    resumeBaby ? 'baby' : initialPairing || initial.error ? 'parent' : null,
+  );
   const [relay, setRelay] = useState(
     initialPending ? trustedServers.relay : initialPairing?.relay ?? trustedServers.relay,
   );
@@ -76,13 +84,14 @@ export function App() {
   );
   const [secret, setSecret] = useState(initialPairing?.secret ?? '');
   const [saved, setSaved] = useState(rememberedOnOpen);
+  const [savedBaby, setSavedBaby] = useState(babyOnOpen);
   const [remember, setRemember] = useState(
     !!initialPairing && initialPairing.secret === rememberedOnOpen?.secret,
   );
   const [storageError, setStorageError] = useState('');
   const [local, setLocal] = useState<MediaStream | null>(null);
   const [remote, setRemote] = useState<MediaStream | null>(null);
-  const [running, setRunning] = useState(!!initial.pairing && !initialPending && secure);
+  const [running, setRunning] = useState(!!initialPairing && !initialPending && secure);
   const [pendingPairing, setPendingPairing] = useState(initialPending);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<Stage>('connecting');
@@ -98,15 +107,36 @@ export function App() {
   const [generation, setGeneration] = useState(0);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [showCode, setShowCode] = useState(true);
+  const [showQr, setShowQr] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  const [request, setRequest] = useState<PairRequest | null>(null);
   const [joinRejected, setJoinRejected] = useState(false);
   const captureRequest = useRef(0);
   const connectedOnce = useRef(false);
+  const allowedOnce = useRef(false);
   const localRef = useRef<MediaStream | null>(null);
   const monitor = useRef<MonitorHandle | null>(null);
+  const secretRef = useRef(secret);
+  secretRef.current = secret;
 
   useEffect(() => {
     void retireOfflineCache();
+    if (resumeBaby && secure) void startBaby(babyOnOpen);
   }, []);
+
+  // The baby phone can be found only while its pairing panel is on screen.
+  const discoverable = running && role === 'baby' && showCode;
+  useEffect(() => {
+    if (!discoverable) return;
+    return waitForParent({
+      relay, secret: () => secretRef.current, onCode: setCode, onRequest: setRequest,
+    });
+  }, [discoverable, relay]);
+  useEffect(() => {
+    if (discoverable) return;
+    setCode(null);
+    setRequest(null);
+  }, [discoverable]);
 
   useEffect(() => {
     // A pairing link opened in an existing tab can be a fragment-only navigation.
@@ -136,7 +166,7 @@ export function App() {
   useEffect(() => {
     if (!running || !role || !secret) return;
     let active = true;
-    connectedOnce.current = false;
+    connectedOnce.current = allowedOnce.current = false;
     setShowCode(true);
     setJoinRejected(false);
     setError('');
@@ -190,10 +220,10 @@ export function App() {
       });
     // Only successful media connection stops expiry; an untrusted relay join does not.
     const expiry =
-      role === 'baby'
+      role === 'baby' && savedBaby?.secret !== secret
         ? setTimeout(
             () => {
-              if (active && !connectedOnce.current) setSecret(newSecret());
+              if (active && !connectedOnce.current && !allowedOnce.current) setSecret(newSecret());
             },
             10 * 60 * 1000,
           )
@@ -225,13 +255,20 @@ export function App() {
     setStorageError('');
     setPendingPairing(null);
   }
-  async function startBaby() {
+  // Resuming uses the saved settings; the Start button uses what is on screen.
+  async function startBaby(
+    resume: RememberedPairing | null = savedBaby && { ...savedBaby, relay, stun, mode: modeRef.current },
+  ) {
     const request = ++captureRequest.current;
     setError('');
     setBusy(true);
     try {
-      setRelay(validateRelay(relay, pageUrl));
-      setStun(validateStun(stun));
+      if (resume?.mode) {
+        modeRef.current = resume.mode;
+        setMode(resume.mode);
+      }
+      setRelay(validateRelay(resume?.relay ?? relay, pageUrl));
+      setStun(validateStun(resume?.stun ?? stun));
       const stream = await startCapture(undefined, modeRef.current);
       if (request !== captureRequest.current) {
         stream.getTracks().forEach((track) => track.stop());
@@ -240,7 +277,8 @@ export function App() {
       localRef.current = stream;
       setLocal(stream);
       setCapture('live');
-      setSecret(newSecret());
+      setSecret(resume?.secret ?? newSecret());
+      if (resume) persistBaby(resume);
       setRunning(true);
     } catch (err) {
       if (request !== captureRequest.current) return;
@@ -294,6 +332,7 @@ export function App() {
       // hidden video element alone would still leave the camera transmitting.
       modeRef.current = nextMode;
       setMode(nextMode);
+      if (savedBaby) persistBaby({ ...savedBaby, mode: nextMode });
       localRef.current = stream;
       setLocal(stream);
       if (nextMode === 'audio') old.getVideoTracks().forEach((track) => track.stop());
@@ -386,9 +425,7 @@ export function App() {
   }
   function persistPairing(relayUrl = relay, stunUrl = stun) {
     try {
-      const pairing = { secret, relay: relayUrl, stun: stunUrl };
-      saveRemembered(pairing);
-      setSaved(pairing);
+      setSaved(saveRemembered('parent', { secret, relay: relayUrl, stun: stunUrl }));
       setRemember(true);
       setStorageError('');
     } catch {
@@ -400,17 +437,47 @@ export function App() {
   }
   function forget() {
     try {
-      forgetRemembered();
+      forgetRemembered('parent');
       setSaved(null);
       reset();
+      return true;
     } catch {
       setStorageError(
         'This browser could not remove the saved pairing. Clear this site’s data in browser settings.',
       );
     }
   }
+  function persistBaby(pairing: RememberedPairing) {
+    try {
+      setSavedBaby(saveRemembered('baby', pairing));
+    } catch {
+      setStorageError('This browser could not save the pairing. Pair again after closing this page.');
+    }
+  }
+  function allowParent(asking: PairRequest) {
+    allowedOnce.current = true; // The parent now holds this secret, so keep it.
+    persistBaby({ secret, relay, stun, mode });
+    asking.allow();
+    setRequest(null);
+  }
+  function pairedAtHome(received: string) {
+    setError('');
+    setSecret(received);
+    setStun('');
+    try {
+      setSaved(saveRemembered('parent', { secret: received, relay, stun: '' }));
+      setRemember(true);
+    } catch {
+      setStorageError('This browser could not save the pairing. Pair again after closing this page.');
+    }
+    setRunning(true);
+  }
   function useSaved() {
     if (!saved) return;
+    try {
+      setSaved(saveRemembered('parent', saved));
+    } catch { /* The pairing already in memory still works. */ }
+    setRunning(secure);
     setRole('parent');
     setSecret(saved.secret);
     setRelay(saved.relay);
@@ -422,7 +489,14 @@ export function App() {
     setError('');
     setRemote(null);
     setGeneration((value) => value + 1);
-    if (role === 'baby') setSecret(newSecret());
+    if (role !== 'baby') return;
+    try {
+      forgetRemembered('baby');
+      setSavedBaby(null);
+    } catch {
+      setStorageError('This browser could not remove the saved pairing. Clear this site’s data in browser settings.');
+    }
+    setSecret(newSecret());
   }
 
   const watching = running && role === 'parent';
@@ -457,7 +531,7 @@ export function App() {
             Connection preference
             <select value={stun ? 'across' : 'local'} onChange={(event) =>
               setStun(event.currentTarget.value === 'local' ? '' : trustedServers.stun || DEFAULT_STUN)}>
-              <option value="local">Same network</option>
+              <option value="local">Same network (recommended)</option>
               <option value="across">Across networks</option>
             </select>
           </label>
@@ -579,9 +653,9 @@ export function App() {
                       connections.
                     </p>
                     <p>
-                      Remembering a camera saves its private pairing key on this phone until you
-                      forget it. Forgetting does not revoke copied links or a lost phone.
-                      Use New pairing code on the baby phone to revoke the old code.
+                      Allowing a phone saves the pairing on both devices, so opening Bambicam
+                      reconnects them. If a phone is lost, use New pairing code on the baby phone.
+                      It disconnects every phone you allowed before.
                     </p>
                   </div>
                 </details>
@@ -628,6 +702,7 @@ export function App() {
                   onClick={() => {
                     setRole('baby');
                     setError('');
+                    if (savedBaby && secure) void startBaby(savedBaby);
                   }}
                 >
                   <span class="role-icon">
@@ -635,7 +710,7 @@ export function App() {
                   </span>
                   <span class="role-copy">
                     <strong>Baby unit</strong>
-                    <span>Set up the camera</span>
+                    <span>{savedBaby ? 'Start the camera' : 'Set up the camera'}</span>
                   </span>
                   <Icon name="arrow-up-right" size={20} />
                 </button>
@@ -709,10 +784,31 @@ export function App() {
                   </div>
                   {showCode && (
                     <aside class="pairing-panel">
-                      <h1>Pair your phones.</h1>
-                      <p>Scan with your other phone.</p>
-                      <PairingCode url={pairingUrl(secret, relay, pageUrl, stun)} />
-                      <p>Anyone with this code can connect. Only share it with your parent device.</p>
+                      {request ? (
+                        <div role="alertdialog" aria-labelledby="request-title" aria-describedby="request-help">
+                          <h1 id="request-title">Let this phone watch?</h1>
+                          <strong class="match-number">{request.number}</strong>
+                          <p id="request-help">Only allow it if your other phone shows this number.</p>
+                          <button class="button" onClick={() => allowParent(request)}>Allow</button>
+                          <button class="text-button" onClick={request.deny}>Don’t allow</button>
+                        </div>
+                      ) : (
+                        <>
+                          <h1>{savedBaby ? 'Waiting for your phone.' : 'Pair your phone.'}</h1>
+                          <p>{savedBaby
+                            ? 'Open Bambicam on your paired phone and it connects by itself.'
+                            : 'On your other phone, open Bambicam and tap Parent unit.'}</p>
+                          <p class="short-code">
+                            {code ? <>Code <strong>{code}</strong></> : 'Getting a code…'}
+                          </p>
+                          <details class="paste-link" open={showQr}
+                            onToggle={(event) => setShowQr(event.currentTarget.open)}>
+                            <summary>Use a QR code instead</summary>
+                            <PairingCode url={pairingUrl(secret, relay, pageUrl, stun)} />
+                            <p>Anyone with this QR code can connect. Only share it with your parent device.</p>
+                          </details>
+                        </>
+                      )}
                     </aside>
                   )}
                 </div>
@@ -726,7 +822,7 @@ export function App() {
                 <h1>Baby camera</h1>
                 <p>Leave this phone with your little one.</p>
                 {mediaSettings}
-                <button class="button" disabled={!secure || busy} onClick={startBaby}>
+                <button class="button" disabled={!secure || busy} onClick={() => void startBaby()}>
                   {mode === 'audio' ? (busy ? 'Allow microphone…' : 'Start microphone')
                     : (busy ? 'Allow camera & microphone…' : 'Start camera & microphone')}
                 </button>
@@ -757,6 +853,13 @@ export function App() {
                 signalingReady={signalingReady}
               />
               <ScreenAwake active={stage !== 'ended'} />
+              {stage === 'waiting' && error && saved?.secret === secret && (
+                <button class="button secondary retry-button" onClick={() => {
+                  if (forget()) setRole('parent');
+                }}>
+                  Pair again
+                </button>
+              )}
               {stage === 'ended' && (
                 <button class="button secondary retry-button" onClick={retry}>
                   Try connecting again
@@ -791,41 +894,43 @@ export function App() {
               ) : (
                 <>
                   <span class="setup-illustration">
-                    <Icon name="scan" size={54} />
+                    <Icon name="parent" size={54} />
                   </span>
                   <h1>Find your baby camera.</h1>
-                  <p>Scan the code on the baby phone.</p>
+                  <p>Start Bambicam on the baby phone and keep both phones at home.</p>
                   {scanning ? (
                     <Scanner onScan={readCode} onCancel={() => setScanning(false)} />
                   ) : (
-                    <button class="button" disabled={!secure} onClick={() => setScanning(true)}>
-                      <Icon name="scan" size={20} /> Scan pairing code
-                    </button>
-                  )}
-                  <details class="paste-link">
-                    <summary>Have a pairing link?</summary>
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        readCode(link);
-                      }}
-                    >
-                      <label class="field">
-                        Pairing link
-                        <input
-                          type="text"
-                          value={link}
-                          onInput={(event) => setLink(event.currentTarget.value)}
-                          autoComplete="off"
-                          spellcheck={false}
-                          placeholder="Paste the link"
-                        />
-                      </label>
-                      <button class="button secondary" disabled={!link.trim()}>
-                        Use pairing link
+                    <Finder relay={relay} active={secure && !optionsOpen} onPaired={pairedAtHome}>
+                      <button class="text-button" disabled={!secure} onClick={() => setScanning(true)}>
+                        Scan a QR code
                       </button>
-                    </form>
-                  </details>
+                      <details class="paste-link">
+                        <summary>Have a pairing link?</summary>
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            readCode(link);
+                          }}
+                        >
+                          <label class="field">
+                            Pairing link
+                            <input
+                              type="text"
+                              value={link}
+                              onInput={(event) => setLink(event.currentTarget.value)}
+                              autoComplete="off"
+                              spellcheck={false}
+                              placeholder="Paste the link"
+                            />
+                          </label>
+                          <button class="button secondary" disabled={!link.trim()}>
+                            Use pairing link
+                          </button>
+                        </form>
+                      </details>
+                    </Finder>
+                  )}
                 </>
               )}
             </div>

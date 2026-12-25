@@ -4,7 +4,7 @@ Docker Compose runs two small containers: Caddy serves the built app and proxies
 `/relay` to Node. The relay has no public Docker port, database, or volume. Caddy
 stores certificates in named volumes. The app and relay share one browser origin.
 
-Compose builds default to **Same network**, with external STUN discovery off.
+Builds default to **Same network**, with external STUN discovery off.
 To enable discovery across networks by default, set
 `BAMBICAM_STUN_URL=stun:stun.cloudflare.com:3478` in `.env` and rebuild the web
 image. This is a build-time setting. You can also change the preference on the

@@ -19,10 +19,16 @@ hosted service is required for a locally hosted setup.
 
 1. Open Bambicam on the nursery phone, choose **Baby unit**, and allow camera
    and microphone access.
-2. Scan its QR code with the parent phone, or choose **Parent unit** and scan
-   inside the app.
-3. Confirm moving video and audible sound. Keep the baby phone powered,
+2. On the parent phone, choose **Parent unit** and tap **Connect** next to
+   **Baby phone found**.
+3. Check that both phones show the same number, then tap **Allow** on the baby
+   phone. You only do this once: next time, opening Bambicam on both phones
+   reconnects them.
+4. Confirm moving video and audible sound. Keep the baby phone powered,
    visible, and unlocked.
+
+If the baby phone is not listed, for example because of a VPN, type its 4-digit
+code or scan its QR code instead. Both phones must be on the same home network.
 
 The app includes night mode, a sound meter, automatic reconnection, optional
 remembered pairing, fullscreen, and picture-in-picture where supported.
@@ -45,9 +51,8 @@ Screenshots use synthetic video, with no nursery footage or pairing code.
 
 Wi-Fi does not require an internet connection. To start and restart sessions
 without internet, host both the app and signaling relay on your home network,
-use trusted HTTPS on the phones, and select **Options → Advanced → Connection
-preference → Same network**. This disables STUN discovery; it does not change
-the app host or relay address. Docker Compose builds default to this preference.
+and use trusted HTTPS on the phones. External discovery (STUN) is off by default;
+**Options → Advanced → Connection preference → Across networks** turns it on.
 See [local hosting](docs/SELF-HOSTING.md#without-internet-on-your-home-network).
 
 Once paired, an established direct stream stays open during a signaling outage
@@ -67,8 +72,9 @@ Local media alone does not mean the hosted app has no internet dependencies.
   audio, picture-in-picture, and wake lock depend on the browser and OS.
 - Start on the same Wi-Fi. Some networks block direct connections; there is no
   TURN media relay fallback.
-- Treat the pairing QR/link like a password. **New pairing code** revokes the old
-  code; **Forget baby unit** removes a pairing saved on the parent.
+- Treat the pairing QR/link like a password. **New pairing code** on the baby phone
+  disconnects every phone allowed before; **Forget baby unit** removes a pairing
+  saved on the parent.
 
 The signaling relay forwards encrypted connection messages, not media. It can
 see connection metadata and disrupt service. The web host supplies the app code

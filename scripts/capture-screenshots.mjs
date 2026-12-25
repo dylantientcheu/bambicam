@@ -55,6 +55,7 @@ try {
   await baby.screenshot({ path: 'docs/images/home.png' });
   await baby.getByRole('button', { name: /Baby unit/ }).click();
   await baby.getByRole('button', { name: 'Start camera & microphone' }).click();
+  await baby.getByText('Use a QR code instead', { exact: true }).click();
   await expect(baby.getByRole('img', { name: /Scan this pairing code/ })).toBeVisible();
   await baby.getByRole('button', { name: /^Copy (pairing )?link$/ }).click();
   const link = await baby.evaluate(() => navigator.clipboard.readText());

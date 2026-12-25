@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createRelay } from '../../relay/server.mjs';
 import { expect, test } from './fixtures';
+import { copyLink } from './helpers';
 
 async function observe(page: Page) {
   await page.addInitScript(() => {
@@ -41,8 +42,7 @@ test('local media and mode changes survive a real relay shutdown; rotation still
     await expect(baby.getByText('Local media does not mean the app and connection service are hosted locally.')).toBeVisible();
     await baby.getByRole('button', { name: 'Close options' }).click();
     await baby.getByRole('button', { name: 'Start camera & microphone' }).click();
-    await baby.getByRole('button', { name: 'Copy pairing link', exact: true }).click();
-    const link = await baby.evaluate(() => navigator.clipboard.readText());
+    const link = await copyLink(baby);
     const parent = await context.newPage();
     await observe(parent);
     await parent.goto(link);

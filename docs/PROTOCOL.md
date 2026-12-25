@@ -9,7 +9,7 @@ The baby generates 32 cryptographically random bytes. Encode as unpadded,
 canonical base64url. The pairing URL uses the same origin and pathname as the
 app and has `#p=<secret>&r=<encoded relay URL>&s=<encoded STUN URL>`. All
 values are fragment-only. An empty `s` selects LAN only; legacy links without
-`s` use the default STUN endpoint. Only STUN URLs are accepted, never TURN.
+`s` use Cloudflare's STUN endpoint. Only STUN URLs are accepted, never TURN.
 The parent reads the fragment into memory and immediately removes it with
 `history.replaceState`. In-app scanning rejects links for a different origin
 or pathname. A valid pairing connects immediately when its relay and STUN match
@@ -25,6 +25,36 @@ salt. UTF-8 `info` labels are:
 
 All-zero input keying material gives room ID
 `1c0f58ce513752a9a55d20eb2a344e27` (a test vector only, never a real pairing).
+
+## One-tap pairing
+
+The usual way to give the parent the secret above. Phones that have not paired
+open a separate relay socket whose first frame is `{"lobby":"baby"}` or
+`{"lobby":"parent"}`. The baby is listed only while its pairing panel is visible.
+
+| From relay | Meaning |
+| --- | --- |
+| `{"type":"listed","code":"4821"}` | To the baby: its random code, new for each socket |
+| `{"type":"nearby","babies":["<32 hex>"]}` | To parents: babies with the same source key, resent on change |
+| `{"type":"linked"}` / `{"type":"ended"}` | To both: an introduction started or stopped |
+| `gone`, `busy`, `slow-down` | To the parent: the request was not delivered |
+
+The source key is the public IPv4 address or IPv6 /64. A parent sends
+`{"ask":"<id or 4-digit code>"}`; an id works only for the same source key, a code
+from anywhere. Either side sends `{"cancel":true}`. While linked, binary frames of
+at most 512 bytes are forwarded between those two sockets only. They carry JSON:
+
+1. Baby → parent: `{"commit"}`, SHA-256 of a new P-256 public key.
+2. Parent → baby: `{"key"}`, its new P-256 public key.
+3. Baby → parent: `{"key"}`. The parent rejects a key that does not match `commit`.
+4. After **Allow**, baby → parent: `{"secret"}`, the 32-byte pairing secret.
+
+Keys, hashes and ciphertext are unpadded base64url; public keys are 65-byte
+uncompressed points. HKDF-SHA-256 takes the ECDH output, with
+`<baby key>.<parent key>` as salt, and derives `bambicam/handover` (AES-256-GCM
+key) and `bambicam/number` (big-endian 32-bit integer modulo 100, shown as two
+digits). The handover key seals one message, with an all-zero IV. Both keys are
+new for every request. The parent then joins the ordinary room for that secret.
 
 ## Relay transport
 
@@ -125,8 +155,9 @@ Mixed-version outage resilience is not guaranteed.
 
 The baby rotates an unused secret after ten minutes, or on **New pairing code**.
 After a successful media connection, automatic rotation is disabled for that
-secret, including during outages. Rotation closes the old peer and socket before
-joining the new room. Baby secrets remain in memory only.
+secret, including during outages. **Allow** also disables it and saves the secret
+on the baby. Rotation deletes that saved copy and closes the old peer and socket
+before joining the new room.
 
 Relay loss retries with exponential backoff (1–15 seconds, plus up to 500 ms of
 jitter). A full room retries too, allowing the server heartbeat to clear a stale
@@ -145,9 +176,11 @@ Async work from closed peers/sockets is ignored. Initial authentication/protocol
 errors fail closed. A relay can still prevent setup and recovery; preserving an
 existing direct path does not guarantee availability against a malicious relay.
 
-The parent can explicitly store `{version:1, secret, relay, stun}` under
-`bambicam.remembered.v1` in localStorage. Loading validates the entry and offers a
-connect button, not an automatic media session. Forget removes that key and
+One-tap pairing, or **Remember this baby unit** after a QR scan, stores
+`{version:1, secret, relay, stun, last}` under `bambicam.remembered.v1` in the
+parent's localStorage. The baby stores the same fields plus `mode` under
+`bambicam.baby.v1`. Loading validates the entry and starts the most recently used
+role automatically, including baby capture in its saved mode. Forget removes that key and
 stops the current parent. The app registers no service worker and keeps no offline
 app cache. Legacy-worker cleanup removes only this app scope's worker and shell
 caches, preserving remembered pairings. Stop cancels retries and
@@ -156,7 +189,6 @@ closes the remote tracks; stopping baby capture also stops the local tracks.
 Knowing a room ID lets an attacker occupy a slot or deny service. Knowing the
 QR secret lets a device authenticate as a peer. A two-socket cap is a limit,
 not proof that a joining device is the intended parent. The web host, browser,
-operating system, and physical devices are trusted. STUN defaults to
-`stun:stun.cloudflare.com:3478` in the hosted/default web build; Compose builds
-default to STUN off. It can be changed or disabled, and sees IP
-addresses/discovery traffic but no media. TURN is not used.
+operating system, and physical devices are trusted. STUN is off by
+default. When turned on, its operator sees IP addresses and discovery traffic but
+no media. TURN is not used.

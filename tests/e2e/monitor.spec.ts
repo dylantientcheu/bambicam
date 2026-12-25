@@ -104,7 +104,7 @@ test('scanning a QR code opens the live feed directly and releases the scanner c
     }, qr);
     await parent.goto(new URL('/', baby.url()).href);
     await parent.getByRole('button', { name: /Parent unit/ }).click();
-    await parent.getByRole('button', { name: /^Scan (pairing )?code$/ }).click();
+    await parent.getByRole('button', { name: 'Scan a QR code' }).click();
     await expect(parent.getByRole('status')).toHaveText('Connected', { timeout: 10_000 });
     await expect(parent.getByRole('button', { name: 'Connect to baby', exact: true })).toHaveCount(
       0,

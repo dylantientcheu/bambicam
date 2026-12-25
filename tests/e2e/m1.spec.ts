@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { startBaby } from './helpers';
+import { copyLink, startBaby } from './helpers';
 
 async function observeConnections(page: Page) {
   await page.addInitScript(() => {
@@ -162,7 +162,7 @@ test('a failed media connection is rebuilt automatically without rescanning', as
     });
     await expect(parent.getByRole('status')).toHaveText('Reconnecting');
     await expect(parent.getByRole('alert')).toContainText(
-      'Some mobile, guest, or restricted networks',
+      'not a guest network',
     );
     await connected(parent);
     expect(await parent.evaluate(() => (window as any).__peers.length)).toBe(2);
@@ -186,10 +186,8 @@ test('remember is opt-in, reload reconnects without a scan, and forget removes o
     await parent.getByRole('button', { name: 'Remember this baby unit', exact: true }).click();
     expect(await baby.evaluate(() => localStorage.length)).toBe(0);
     await parent.reload();
-    await expect(parent.getByRole('heading', { name: 'Baby camera' })).toBeVisible();
-    expect(new URL(parent.url()).hash).toBe('');
-    await parent.getByRole('button', { name: 'Connect to baby', exact: true }).click();
     await connected(parent);
+    expect(new URL(parent.url()).hash).toBe('');
     await parent.evaluate(() => localStorage.setItem('unrelated', 'keep'));
     await parent.getByRole('button', { name: 'Options', exact: true }).click();
     await parent.getByRole('button', { name: 'Forget baby unit' }).click();
@@ -297,8 +295,7 @@ test('an already paired code survives the unused-code timer during a disconnect'
     await expect(baby.getByRole('img', { name: /Scan this pairing code/ })).toHaveCount(0);
     await baby.getByRole('button', { name: 'Options', exact: true }).click();
     await baby.getByRole('button', { name: 'Show pairing code', exact: true }).click();
-    await baby.getByRole('button', { name: 'Copy pairing link', exact: true }).click();
-    expect(await baby.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    expect(await copyLink(baby)).toBe(link);
     await parent.goto(link);
     await connected(parent);
   } finally {
@@ -319,8 +316,7 @@ test('LAN-only configuration is carried to the parent without STUN traffic', asy
   await baby.getByRole('button', { name: 'Close options' }).click();
   await baby.getByRole('button', { name: 'Start camera & microphone' }).click();
   await expect(baby.getByRole('status')).toHaveText('Waiting for the other device');
-  await baby.getByRole('button', { name: 'Copy pairing link', exact: true }).click();
-  const link = await baby.evaluate(() => navigator.clipboard.readText());
+  const link = await copyLink(baby);
   const context = await browser.newContext();
   try {
     const parent = await context.newPage();

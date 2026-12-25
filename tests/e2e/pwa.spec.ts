@@ -127,7 +127,7 @@ test('opening the current app retires its old cache while preserving pairings an
   await page.goto('/');
   await expect(page).toHaveTitle('Old cached bambicam');
   await page.goto('/?refresh=1');
-  await expect(page.getByRole('button', { name: 'Connect to baby', exact: true })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Waiting for the other device');
   await expect
     .poll(() =>
       page.evaluate(async () =>
@@ -144,7 +144,7 @@ test('opening the current app retires its old cache while preserving pairings an
   expect(await page.evaluate(() => localStorage.getItem('other-app'))).toBe('keep');
   await page.goto('/');
   await expect(page).toHaveTitle('bambicam — a little closer');
-  await expect(page.getByRole('button', { name: 'Connect to baby', exact: true })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Waiting for the other device');
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
 });
 

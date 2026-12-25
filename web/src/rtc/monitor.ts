@@ -97,7 +97,7 @@ export async function connectMonitor(options: Options): Promise<MonitorHandle> {
     if (options.role === 'parent')
       timer = setTimeout(() => {
         options.onError(
-          'Waiting for the baby unit. Keep its app open. If it restarted or has a new code, scan that code again.',
+          'Waiting for the baby unit. Keep its app open. If it has a new code, pair again.',
         );
       }, 30_000);
   }
@@ -200,7 +200,7 @@ export async function connectMonitor(options: Options): Promise<MonitorHandle> {
                 reconnect(
                   servers.length
                     ? 'A direct connection could not be maintained. Some mobile, guest, or restricted networks block it. Try the same Wi-Fi. Retrying automatically; no media relay is configured.'
-                    : 'Could not connect directly. Use the same Wi-Fi with device isolation disabled, or enable STUN in Connection settings. Retrying automatically.',
+                    : 'Your devices found each other but could not connect directly. Put both on the same Wi-Fi, not a guest network, and turn off any VPN. On a computer, a firewall can block this too. Retrying automatically.',
                 );
               }
             },

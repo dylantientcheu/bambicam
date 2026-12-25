@@ -16,17 +16,19 @@ security guarantee or an independent audit.
 | Other paired device | Live audio/video (audio only when selected); authenticated connection messages and monitoring-mode/stop controls |
 | Static web host | Normal HTTPS requests for app files, including IP and request metadata |
 | Signaling relay and its hosting edge | Encrypted signaling plus room IDs, public envelope headers, timing, sizes, and connection metadata |
-| Configured STUN operator | IP addresses and connectivity-discovery packets; no media |
+| STUN operator, only if turned on | IP addresses and connectivity-discovery packets; no media |
 
-The hosted pilot uses Railway for the static app and signaling relay. Cloudflare
-provides the default public STUN endpoint. STUN can be contacted even if the chosen
-media route is on the same Wi-Fi. It can be changed or disabled in **Options →
-Advanced**. The relay is also replaceable. A blank STUN setting does not disable
-the web host or signaling connection.
+The hosted pilot uses Railway for the static app and signaling relay. STUN is off
+by default. **Options → Advanced → Connection preference → Across networks** turns
+on Cloudflare's public endpoint, or another you enter. The relay is also
+replaceable. Leaving STUN off does not disable the web host or signaling connection.
 
-**Connection preference → Same network** clears STUN. The Docker Compose build
-defaults to STUN off; the hosted app retains its public STUN default. Pairing
-links carry the chosen relay and discovery settings to the parent.
+To show **Baby phone found**, the relay compares the public addresses of phones
+waiting to pair, in memory only. Some providers put several homes behind one
+address, so a neighbor may see that an unnamed baby phone is waiting. They cannot
+connect unless someone taps **Allow** on it.
+
+Pairing links carry the chosen relay and discovery settings to the parent.
 
 ## Internet independence
 
@@ -73,11 +75,12 @@ to the clipboard or application used to share it.
 
 ## Storage and logs
 
-- The baby keeps its secret and media in memory while running. It does not save
-  recordings or persist the pairing secret.
-- **Remember this baby unit** stores a secret and connection settings in the
-  parent's localStorage, only after opt-in. **Forget baby unit** deletes that
-  entry. Clearing site data also removes it. Storage belongs to that app origin
+- The baby keeps media in memory while running and does not save recordings.
+- **Allow** stores the pairing secret and connection settings in localStorage on
+  both phones, so that opening the app reconnects them. On the baby phone this
+  starts the camera or microphone. After a QR scan, only the parent stores it, and
+  only with **Remember this baby unit**. **Forget baby unit** deletes the parent's
+  entry and **New pairing code** deletes the baby's. Clearing site data also removes it. Storage belongs to that app origin
   and may differ between Safari and an installed Home Screen app.
 - Remembered keys are not encrypted at rest. Someone with access to the unlocked
   browser or an extension with site access may read them. Forgetting only removes

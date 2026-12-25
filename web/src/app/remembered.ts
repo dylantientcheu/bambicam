@@ -1,16 +1,23 @@
 import { fromBase64Url, validateRelay } from '../signal/pairing';
 import { validateStun } from '../rtc/ice';
+import { captureModes, type CaptureMode } from '../baby/capture';
+import type { Role } from '../signal/crypto';
 
-export const PAIRING_STORAGE_KEY = 'bambicam.remembered.v1';
+// One saved pairing for each role this device has had. Opening the app resumes
+// whichever was used last.
+const keys: Record<Role, string> = { parent: 'bambicam.remembered.v1', baby: 'bambicam.baby.v1' };
 export interface RememberedPairing {
   secret: string;
   relay: string;
   stun: string;
+  /** Baby only: never turn the camera back on after someone chose audio only. */
+  mode?: CaptureMode;
+  last?: number;
 }
 
-export function loadRemembered(pageUrl: string): RememberedPairing | null {
+export function loadRemembered(pageUrl: string, role: Role): RememberedPairing | null {
   try {
-    const value = JSON.parse(localStorage.getItem(PAIRING_STORAGE_KEY) ?? 'null');
+    const value = JSON.parse(localStorage.getItem(keys[role]) ?? 'null');
     if (
       !value ||
       value.version !== 1 ||
@@ -24,15 +31,19 @@ export function loadRemembered(pageUrl: string): RememberedPairing | null {
       secret: value.secret,
       relay: validateRelay(value.relay, pageUrl),
       stun: validateStun(value.stun),
+      mode: Object.hasOwn(captureModes, value.mode) ? value.mode : undefined,
+      last: Number(value.last) || 0,
     };
   } catch {
     return null;
   } // Private browsing, blocked storage, or stale data.
 }
 
-export function saveRemembered(pairing: RememberedPairing) {
-  localStorage.setItem(PAIRING_STORAGE_KEY, JSON.stringify({ version: 1, ...pairing }));
+export function saveRemembered(role: Role, pairing: RememberedPairing): RememberedPairing {
+  const saved = { ...pairing, last: Date.now() };
+  localStorage.setItem(keys[role], JSON.stringify({ version: 1, ...saved }));
+  return saved;
 }
-export function forgetRemembered() {
-  localStorage.removeItem(PAIRING_STORAGE_KEY);
+export function forgetRemembered(role: Role) {
+  localStorage.removeItem(keys[role]);
 }

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import { createLobby } from './lobby.mjs';
 
 const HSTS = 'max-age=31536000';
 const DEFAULT_ORIGINS = [
@@ -46,6 +47,9 @@ export function createRelay({
   aloneTimeoutMs = 10 * 60 * 1000,
   heartbeatMs = 30_000,
   shutdownTimeoutMs = 3000,
+  maxBabiesPerSource = 4,
+  maxAsksPerSource = 10,
+  linkTimeoutMs = 90_000,
 } = {}) {
   const rooms = new Map();
   const roomOwners = new WeakMap();
@@ -145,6 +149,9 @@ export function createRelay({
   const control = (ws, type) => {
     send(ws, JSON.stringify({ type }));
   };
+  const lobby = createLobby({
+    send, maxBabies: maxRooms, maxBabiesPerSource, maxAsksPerSource, linkTimeoutMs,
+  });
 
   wss.on('connection', (ws, source) => {
     let roomId;
@@ -179,6 +186,7 @@ export function createRelay({
       if (++messages > 100) return ws.close(1008, 'Too many messages');
       bytes += data.length;
       if (bytes > maxBytesPerSecond) return ws.close(1008, 'Too many bytes');
+      if (ws.lobby) return lobby.message(ws, data, binary);
       if (!roomId) {
         if (binary || data.length > 128) return ws.close(1008, 'Invalid join');
         let join;
@@ -186,6 +194,10 @@ export function createRelay({
           join = JSON.parse(data.toString());
         } catch {
           return ws.close(1008, 'Invalid join');
+        }
+        if (join?.lobby === 'baby' || join?.lobby === 'parent') {
+          clearTimeout(joinTimer);
+          return lobby.enter(ws, join.lobby, source);
         }
         if (
           !join ||
@@ -233,6 +245,7 @@ export function createRelay({
     });
     ws.on('close', () => {
       clearTimeout(joinTimer);
+      lobby.leave(ws);
       ws.stopWaiting();
       const room = rooms.get(roomId);
       if (!room) return;

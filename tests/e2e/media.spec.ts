@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { startBaby } from './helpers';
+import { copyLink, startBaby } from './helpers';
 
 async function observe(page: Page) {
   await page.addInitScript(() => {
@@ -42,8 +42,7 @@ test('audio-only starts and recovers without a camera, and can add video without
   await baby.getByRole('button', { name: /Baby unit/ }).click();
   await baby.getByLabel('Monitoring mode').selectOption('audio');
   await baby.getByRole('button', { name: 'Start microphone', exact: true }).click();
-  await baby.getByRole('button', { name: 'Copy pairing link', exact: true }).click();
-  const link = await baby.evaluate(() => navigator.clipboard.readText());
+  const link = await copyLink(baby);
   expect(await baby.evaluate(() => (window as any).__captures.map((c: MediaStreamConstraints) => c.video))).toEqual([false]);
   const context = await browser.newContext();
   try {

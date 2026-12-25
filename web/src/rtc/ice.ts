@@ -1,3 +1,4 @@
+// Only used after choosing Across networks; the default is this Wi-Fi only.
 export const DEFAULT_STUN = 'stun:stun.cloudflare.com:3478';
 
 // One STUN endpoint, or blank for LAN only. Never relay media through TURN.

@@ -34,6 +34,9 @@ clients reconnect. Frontend releases use a separate service.
 
 ## Releases
 
+One-tap pairing needs both services. Release the relay first: older web clients keep
+working with it, while a new web client cannot find phones through an older relay.
+
 Both services follow `dylantientcheu/bambicam`, branch `main`, with **Wait for CI**
 enabled. Push or merge to `main`; passing GitHub checks allow deployment.
 

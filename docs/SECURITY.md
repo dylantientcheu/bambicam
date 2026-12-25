@@ -12,6 +12,14 @@ key. SDP (including the media certificate fingerprints) and ICE candidates are
 encrypted and authenticated with that key. Fresh challenges and increasing
 counters reject previous-session replay. Media uses WebRTC DTLS-SRTP.
 
+With one-tap pairing the relay carries the exchange that hands over this secret.
+The phones agree on a fresh key and show a two-digit number derived from it.
+Tapping **Allow** without comparing the numbers trusts the relay. A relay that
+swaps keys must commit before it can predict the numbers, so they match about 1
+time in 100 for each request someone sees. The QR code avoids this exchange.
+The 4-digit code only finds the baby phone; it is not a password. Each source gets
+10 requests a minute, and every request needs **Allow** on the baby phone.
+
 A relay operator can observe IPs, room IDs, connection timing, message sizes,
 sender role, random session identifiers, counters, and ciphertext. The envelope
 header is authenticated but not encrypted. The operator can correlate peers,
@@ -24,7 +32,8 @@ The two-socket room limit is a capacity rule, not identity verification. Someone
 with a photographed QR or copied pairing link can authenticate as a peer. Use
 **New pairing code** if a code may have been exposed. An unused code rotates
 after ten minutes; a paired code remains valid until the baby restarts or rotates
-it. The parent can opt in to save it locally; **Forget baby unit** removes it.
+it. Phones allowed with one tap keep it on both devices; **Forget baby unit**
+removes it from the parent.
 Forgetting does not revoke a copied secret or a lost phone; rotate the code on
 the baby to disconnect every holder of the old code. The QR stays hidden after
 the first successful connection, including during outages, until **Show pairing
@@ -74,7 +83,8 @@ Only exact configured browser origins may upgrade. Origin is a drive-by abuse
 filter, not authentication: a non-browser client can forge it. By default source
 limits use the TCP peer and ignore forwarded headers. `RELAY_TRUST_PROXY=true`
 instead requires a single valid `X-Real-IP`; use it only behind a trusted proxy
-that overwrites that header and cannot be bypassed. Never expose that listener
+that overwrites that header and cannot be bypassed. Behind a proxy without this
+setting, all visitors look like one home and see each other's waiting baby phones. Never expose that listener
 directly. See [deployment](DEPLOYMENT.md) and [self-hosting](SELF-HOSTING.md).
 
 Lone room members expire after ten minutes even if they send pongs or signaling;
