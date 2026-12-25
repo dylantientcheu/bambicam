@@ -73,9 +73,44 @@
   background: #24212cb3;
   color: #e1d7f0;
 }
+.viewer-status {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 30px;
+  background: #15121ccc;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+/* A lost or frozen picture must not pass for a quiet, sleeping baby. */
+.parent-viewer.has-problem::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  border: 4px solid var(--warn);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.has-problem .viewer-picture {
+  opacity: 0.45;
+}
+.has-problem .viewer-status {
+  background: var(--warn);
+  color: #15121c;
+}
+.has-problem .status-dot[data-tone] {
+  background: #15121c;
+}
 .viewer-notice {
   position: absolute;
-  top: 20px;
+  top: 64px;
   left: 20px;
   right: 20px;
   z-index: 4;
@@ -141,6 +176,15 @@
 .parent-viewer.is-expanded .viewer-toolbar {
   right: max(16px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
+}
+.parent-viewer:fullscreen .viewer-status,
+.parent-viewer.is-expanded .viewer-status {
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+}
+.parent-viewer:fullscreen .viewer-notice,
+.parent-viewer.is-expanded .viewer-notice {
+  top: calc(max(16px, env(safe-area-inset-top)) + 48px);
 }
 .parent-viewer:fullscreen .viewer-meter,
 .parent-viewer.is-expanded .viewer-meter {

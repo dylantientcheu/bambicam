@@ -27,7 +27,7 @@ test('one tap finds the baby phone, Allow pairs it, and both phones reconnect af
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const parent = await look(context);
-    await expect(parent.getByText(/Looking for a baby phone/)).toBeVisible();
+    await expect(parent.getByText('Looking for your baby phone')).toBeVisible();
     await start(baby);
     await baby.screenshot({ path: 'test-results/one-tap-baby.png', fullPage: true });
     await expect(parent.getByText('Baby phone found')).toBeVisible();
@@ -79,6 +79,7 @@ test('no external discovery server is used, and the code works when the phone is
     await watch(parent);
     await parent.goto('/');
     await parent.getByRole('button', { name: /Parent unit/ }).click();
+    await parent.getByText('Not showing up?').click();
     await parent.getByLabel(/Enter the baby phone’s code/).fill((await baby.locator('.short-code strong').textContent())!);
     await parent.getByRole('button', { name: 'Connect with code' }).click();
     await baby.getByRole('button', { name: 'Allow', exact: true }).click();
@@ -138,6 +139,38 @@ test('a baby phone saved in audio only resumes without turning the camera on', a
     await live(baby);
     expect(await baby.getByLabel('Baby camera preview').evaluate((video: HTMLVideoElement) =>
       (video.srcObject as MediaStream).getTracks().map((track) => track.kind))).toEqual(['audio']);
+  } finally {
+    await context.close();
+  }
+});
+
+test('both live screens are dark and say plainly when the connection is lost', async ({ page: baby, browser }) => {
+  const dark = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await start(baby);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const parent = await look(context);
+    expect(await dark(parent)).toBe('rgb(244, 242, 248)');
+    await parent.getByRole('button', { name: 'Connect', exact: true }).click();
+    await baby.getByRole('button', { name: 'Allow', exact: true }).click();
+    await live(parent);
+    const status = parent.locator('.viewer-status');
+    await expect(status).toHaveText('Live');
+    await expect(baby.getByRole('heading', { name: 'Parent connected' })).toBeVisible();
+    for (const page of [baby, parent]) expect(await dark(page)).toBe('rgb(21, 18, 28)');
+
+    await baby.goto('about:blank');
+    await expect(status).toHaveText('Connection lost', { timeout: 20_000 });
+    await expect(parent.getByRole('alert')).toContainText('You can’t see or hear your baby. Reconnecting…');
+    await expect(parent.getByRole('alert')).toContainText(/Lost \d+s ago/);
+    await baby.goto('/');
+    await live(parent);
+    await expect(status).toHaveText('Live');
+    await expect(parent.getByRole('alert')).toHaveCount(0);
+
+    await parent.getByRole('button', { name: 'Stop & go back' }).click();
+    await expect(baby.getByRole('heading', { name: 'Parent disconnected' })).toBeVisible({ timeout: 20_000 });
+    expect(await dark(parent)).toBe('rgb(244, 242, 248)');
   } finally {
     await context.close();
   }

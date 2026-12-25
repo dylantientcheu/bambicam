@@ -7,6 +7,27 @@ import { AudioLevel } from './AudioLevel';
 import './viewer.css';
 import type { CaptureMode } from '../baby/capture';
 
+/** Seconds since a working connection dropped, or null while live or never connected. */
+function useLostSeconds(live: boolean) {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live) {
+      wasLive.current = true;
+      setSeconds(null);
+      return;
+    }
+    if (!wasLive.current) return;
+    const start = Date.now();
+    const tick = () => setSeconds(Math.floor((Date.now() - start) / 1000));
+    tick();
+    const timer = setInterval(tick, 1_000);
+    return () => clearInterval(timer);
+  }, [live]);
+  return seconds;
+}
+const lostFor = (seconds: number) => seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)} min`;
+
 export function ParentViewer({
   stream,
   status,
@@ -29,6 +50,12 @@ export function ParentViewer({
   const view = useVideoPresentation(video, frame, stream);
   const staleSeconds = useFrameWatch(video, stream, mode !== 'audio');
   const stale = staleSeconds > 0;
+  const lostSeconds = useLostSeconds(live);
+  const lost = lostSeconds !== null;
+  const state = !live
+    ? { tone: 'warn', text: 'Connection lost' }
+    : stale ? { tone: 'warn', text: 'Picture frozen' }
+    : { tone: undefined, text: mode === 'audio' ? 'Live · sound only' : 'Live' };
   useEffect(() => {
     if (mode === 'audio' && view.pip) void view.togglePip();
   }, [mode, view.pip]);
@@ -50,7 +77,7 @@ export function ParentViewer({
   return (
     <div
       ref={frame}
-      class={`parent-viewer ${view.expanded ? 'is-expanded' : ''} ${controls ? 'controls-visible' : ''}`}
+      class={`parent-viewer ${lost || stale ? 'has-problem' : ''} ${view.expanded ? 'is-expanded' : ''} ${controls ? 'controls-visible' : ''}`}
       aria-label="Parent video player"
       onPointerDown={reveal}
       onFocusCapture={reveal}
@@ -74,18 +101,27 @@ export function ParentViewer({
           </div>
         )}
       </div>
-      {(stale || (!live && stream) || notice || view.error || (live && !signalingReady)) && (
-        <div class="viewer-notice" role={stale || !live || notice || view.error ? 'alert' : undefined} data-stale={stale ? 'true' : undefined}>
+      {/* The page already announces the connection state to screen readers. */}
+      {(live || lost) && (
+        <div class="viewer-status" aria-hidden="true">
+          <span class="status-dot" data-tone={state.tone} /> {state.text}
+        </div>
+      )}
+      {(stale || lost || (!live && stream) || notice || view.error || (live && !signalingReady)) && (
+        <div class="viewer-notice" role={stale || !live || notice || view.error ? 'alert' : undefined} data-stale={stale && !lost ? 'true' : undefined}>
           <p>
-            {stale
+            {stale && !lost
               ? 'Video may be frozen.'
-              : view.error
+              : view.error && !lost
                 ? 'This view isn’t available.'
                 : live && !notice
                   ? 'Monitoring continues. Connection setup is unavailable; retrying in the background.'
-                  : 'Connection interrupted. Retrying…'}
+                  : lost
+                    ? `You can’t see or hear your baby.${status === 'Disconnected' ? '' : ' Reconnecting…'}`
+                    : 'Connection interrupted. Retrying…'}
           </p>
-          {stale ? (
+          {lost && <small aria-hidden="true">Lost {lostFor(lostSeconds)} ago</small>}
+          {stale && !lost ? (
             <small>No new picture for {staleSeconds}s. Check the baby phone.</small>
           ) : (
             (notice || view.error) && (

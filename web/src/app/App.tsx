@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PairingCode } from '../baby/PairingCode';
 import { Finder } from '../parent/Finder';
 import { Scanner } from '../parent/Scanner';
@@ -501,6 +501,14 @@ export function App() {
 
   const watching = running && role === 'parent';
   const paired = stage === 'live';
+  // Both phones usually sit in a dark room while monitoring.
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('is-dark', running);
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const before = metas.map((meta) => meta.content);
+    if (running) metas.forEach((meta) => (meta.content = '#15121c'));
+    return () => metas.forEach((meta, index) => (meta.content = before[index]));
+  }, [running]);
   // Keyed so each screen change replays the entry motion.
   const screen = !role ? 'welcome'
     : role === 'baby' ? (running ? 'baby-live' : 'baby-setup')
@@ -776,12 +784,20 @@ export function App() {
                 <div class={`monitor-layout ${!showCode ? 'is-paired' : ''}`}>
                   <div class="baby-picture">
                     <Video stream={local} local audioOnly={mode === 'audio'} />
-                    {paired && (
-                      <div class="baby-tools">
-                        <NightMode connected={paired && capture === 'live' && !optionsOpen && !showCode && !joinRejected} />
-                      </div>
-                    )}
                   </div>
+                  {!showCode && (
+                    <section class="baby-status" aria-label="Monitoring">
+                      <h1>
+                        <span class="status-dot" data-tone={paired ? undefined : 'warn'} />
+                        {paired ? 'Parent connected' : 'Parent disconnected'}
+                      </h1>
+                      <p>{!paired
+                        ? 'Trying to reconnect. Keep this phone open.'
+                        : mode === 'audio' ? 'They can hear this room. Keep this phone plugged in and open.'
+                        : 'They can see and hear this room. Keep this phone plugged in and open.'}</p>
+                      <NightMode connected={paired && capture === 'live' && !optionsOpen && !joinRejected} />
+                    </section>
+                  )}
                   {showCode && (
                     <aside class="pairing-panel">
                       {request ? (
@@ -893,11 +909,6 @@ export function App() {
                 </>
               ) : (
                 <>
-                  <span class="setup-illustration">
-                    <Icon name="parent" size={54} />
-                  </span>
-                  <h1>Find your baby camera.</h1>
-                  <p>Start Bambicam on the baby phone and keep both phones at home.</p>
                   {scanning ? (
                     <Scanner onScan={readCode} onCancel={() => setScanning(false)} />
                   ) : (

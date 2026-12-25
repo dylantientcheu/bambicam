@@ -20,6 +20,7 @@ export function Finder({ relay, active, onPaired, children }: {
 }) {
   const [state, setState] = useState<FindState>({ step: 'looking', babies: [] });
   const [code, setCode] = useState('');
+  const [otherWays, setOtherWays] = useState(false);
   const finder = useRef<ReturnType<typeof findBaby> | null>(null);
   const paired = useRef(onPaired);
   paired.current = onPaired;
@@ -34,62 +35,89 @@ export function Finder({ relay, active, onPaired, children }: {
   }, [relay, active]);
   const ask = (target: string) => finder.current?.ask(target);
 
+  const picture = (searching = false) => (
+    <span class={`setup-illustration ${searching ? 'is-searching' : ''}`}>
+      <Icon name={state.step === 'looking' && state.babies.length ? 'baby' : 'parent'} size={54} />
+    </span>
+  );
+
   if (state.step === 'asking' || state.step === 'confirm')
     return (
       <div class="finder" role="group" aria-label="Pairing">
-        {state.step === 'asking' ? <p aria-live="polite">Asking the baby phone…</p> : (
-          <>
-            <p aria-live="polite">On the baby phone, check for this number and tap <strong>Allow</strong>.</p>
-            <strong class="match-number">{state.number}</strong>
-          </>
-        )}
+        {picture()}
+        <div aria-live="polite">
+          <h1>{state.step === 'asking' ? 'Asking the baby phone…' : 'Now tap Allow on the baby phone'}</h1>
+          {state.step === 'confirm' && <p>It should show this same number.</p>}
+        </div>
+        {state.step === 'confirm' && <strong class="match-number">{state.number}</strong>}
         <button class="text-button" onClick={() => finder.current?.cancel()}>Cancel</button>
       </div>
     );
   const babies = state.step === 'looking' ? state.babies : [];
+  const offline = state.step === 'offline';
   return (
     <div class="finder">
       {state.step === 'looking' && state.problem && <p class="error" role="alert">{problems[state.problem]}</p>}
-      {babies.map((id, index) => (
-        <div class="found-baby" key={id}>
-          <Icon name="baby" size={30} />
-          <strong>Baby phone found{babies.length > 1 ? ` (${index + 1})` : ''}</strong>
-          <button class="button" onClick={() => ask(id)}>Connect</button>
-        </div>
-      ))}
-      {!babies.length && (
-        <p class="finder-status" aria-live="polite">
-          {state.step === 'offline'
-            ? 'Cannot reach the pairing service. Check the internet connection. Retrying…'
-            : 'Looking for a baby phone on your home network…'}
+      {picture(active && !offline && !babies.length)}
+      <div aria-live="polite">
+        <h1>
+          {offline ? 'Can’t search right now'
+            : babies.length > 1 ? `${babies.length} baby phones found`
+            : babies.length ? 'Baby phone found'
+            : 'Looking for your baby phone'}
+        </h1>
+        <p>
+          {offline ? 'The pairing service can’t be reached. Check the internet connection. Retrying…'
+            : babies.length > 1 ? 'Connect to one, then check that the numbers match.'
+            : babies.length ? 'It’s on your home network and ready to pair.'
+            : 'Open Bambicam on it and tap Baby unit. Keep both phones on your home Wi-Fi.'}
         </p>
+      </div>
+      {babies.length === 1 && (
+        <div class="found-babies">
+          <button class="button" onClick={() => ask(babies[0])}>Connect</button>
+        </div>
       )}
-      <form
-        class="code-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          ask(code);
-          setCode('');
-        }}
-      >
-        <label class="field">
-          Not showing up? Enter the baby phone’s code
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            maxLength={4}
-            autoComplete="off"
-            placeholder="4 digits"
-            value={code}
-            onInput={(event) => setCode(event.currentTarget.value.replace(/\D/g, ''))}
-          />
-        </label>
-        <button class="button secondary" disabled={state.step === 'offline' || code.length !== 4}>
-          Connect with code
-        </button>
-      </form>
-      {children}
+      {babies.length > 1 && (
+        <div class="found-babies">
+          {babies.map((id, index) => (
+            <div class="found-baby" key={id}>
+              <Icon name="baby" size={30} />
+              <strong>Baby phone {index + 1}</strong>
+              <button class="button" onClick={() => ask(id)}>Connect</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <details class="other-ways" open={otherWays} onToggle={(event) => setOtherWays(event.currentTarget.open)}>
+        <summary>{babies.length ? 'Pair another way' : 'Not showing up?'}</summary>
+        <form
+          class="code-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            ask(code);
+            setCode('');
+          }}
+        >
+          <label class="field">
+            Enter the baby phone’s code
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              autoComplete="off"
+              placeholder="4 digits"
+              value={code}
+              onInput={(event) => setCode(event.currentTarget.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <button class="button secondary" disabled={offline || code.length !== 4}>
+            Connect with code
+          </button>
+        </form>
+        {children}
+      </details>
     </div>
   );
 }

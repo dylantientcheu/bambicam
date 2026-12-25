@@ -47,12 +47,12 @@ export function ScreenAwake({ active }: { active: boolean }) {
   return (
     <details class="awake-note">
       <summary>
-        <Icon name="moon" size={15} /> Screen may sleep
+        <Icon name="moon" size={15} /> Set this phone to stay on
       </summary>
-      <p>Keep this phone unlocked. Check Auto-Lock and Low Power Mode if the screen turns off.</p>
+      <p>This browser can’t keep the screen on by itself. Plug the phone in, turn off Low Power Mode and set Auto-Lock to Never.</p>
       {navigator.wakeLock && (
         <button class="text-button" onClick={() => setAttempt(attempt + 1)}>
-          Try keeping screen awake
+          Try keeping it on again
         </button>
       )}
     </details>

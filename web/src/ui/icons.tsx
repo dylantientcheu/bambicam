@@ -106,8 +106,8 @@ export function Brand() {
         <rect width="64" height="64" rx="22" fill="currentColor" />
         <path
           d="M16 35q7 9 14 0m5 0q7 9 14 0"
+          class="brand-eyes"
           fill="none"
-          stroke="white"
           stroke-width="4"
           stroke-linecap="round"
         />

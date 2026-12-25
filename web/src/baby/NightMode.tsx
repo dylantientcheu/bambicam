@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { IconButton } from '../ui/IconButton';
 import { Icon } from '../ui/icons';
 
 export function NightMode({ connected }: { connected: boolean }) {
@@ -18,13 +17,9 @@ export function NightMode({ connected }: { connected: boolean }) {
   }, [dimmed, connected]);
   return (
     <>
-      <IconButton
-        icon="moon"
-        label="Dim screen"
-        buttonRef={button}
-        disabled={!connected}
-        onClick={() => setDimmed(true)}
-      />
+      <button class="button" type="button" ref={button} disabled={!connected} onClick={() => setDimmed(true)}>
+        <Icon name="moon" size={22} /> Dim screen
+      </button>
       <dialog
         class="night-mode"
         ref={dialog}

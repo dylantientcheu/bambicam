@@ -90,6 +90,9 @@ h2 {
   width: 34px;
   height: 34px;
 }
+.brand-eyes {
+  stroke: var(--on-mark);
+}
 .header-actions {
   display: flex;
   align-items: center;
@@ -149,24 +152,24 @@ main {
   background: var(--lavender);
 }
 .parent-choice {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #e5dfed;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .role-choice:active:not(:focus-visible) {
   transform: scale(0.97);
 }
 .baby-choice:active {
-  background: #dfd4ee;
+  background: var(--lavender-press);
 }
 .parent-choice:active {
-  background: #f8f5fc;
+  background: var(--surface-press);
 }
 @media (hover: hover) and (pointer: fine) {
   .baby-choice:hover {
-    background: #dfd4ee;
+    background: var(--lavender-press);
   }
   .parent-choice:hover {
-    background: #fbfaff;
+    background: var(--surface-press);
   }
 }
 .role-icon {
@@ -175,7 +178,7 @@ main {
   width: 76px;
   height: 76px;
   border-radius: 24px;
-  background: #ffffff66;
+  background: var(--icon-tile);
 }
 .parent-choice .role-icon {
   background: var(--paper);
@@ -219,7 +222,7 @@ main {
   gap: 7px;
   min-height: 44px;
   color: inherit;
-  text-decoration-color: #c8bdd9;
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 4px;
 }
 .privacy-note a:hover {
@@ -258,7 +261,7 @@ main {
   padding: 13px 22px;
   border: 1px solid transparent;
   border-radius: 15px;
-  background: var(--purple);
+  background: var(--button);
   color: #fff;
   font-weight: 600;
   font-size: 15px;
@@ -267,13 +270,13 @@ main {
   transform: scale(0.96);
 }
 .button.secondary {
-  background: #fff;
+  background: var(--surface);
   color: var(--purple);
-  border-color: #c8bdd9;
+  border-color: var(--line-strong);
 }
 @media (hover: hover) and (pointer: fine) {
   .button:hover:not(:disabled) {
-    background: #58437d;
+    background: var(--button-hover);
   }
   .button.secondary:hover:not(:disabled) {
     background: var(--lavender);
@@ -324,6 +327,7 @@ main {
   border-radius: 8px;
   background: #342d43;
   color: #fff;
+  box-shadow: 0 0 0 1px #ffffff1a;
   font-size: 12px;
   font-weight: 400;
   white-space: nowrap;
@@ -346,10 +350,10 @@ input,
 select {
   width: 100%;
   min-width: 0;
-  border: 1px solid #cec4dc;
+  border: 1px solid var(--line-strong);
   border-radius: 10px;
   padding: 11px 12px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size: 16px;
 }
@@ -431,7 +435,7 @@ summary {
   border: 0;
   border-radius: 24px;
   color: var(--ink);
-  background: #fbfaff;
+  background: var(--sheet);
   box-shadow: 0 24px 80px #342d4322;
   overscroll-behavior: contain;
   opacity: 0;
@@ -596,29 +600,47 @@ summary {
   gap: 36px;
   align-items: center;
 }
-.monitor-layout.is-paired {
-  grid-template-columns: 1fr;
-}
 .baby-picture {
   position: relative;
   min-width: 0;
 }
 .baby-picture .video-frame {
   max-height: 74svh;
+  margin: 0 auto;
 }
-.baby-tools {
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
-  padding: 3px;
+.baby-status {
+  max-width: 360px;
+  margin: 0 auto;
+  text-align: center;
+}
+.baby-status h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 25px;
+  letter-spacing: -0.7px;
+}
+.baby-status p {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.baby-status .button {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 24px;
+  border-radius: 20px;
+  font-size: 17px;
+}
+.status-dot {
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: #24212c99;
+  background: var(--good);
 }
-.baby-tools > .icon-button {
-  color: white;
-}
-.baby-tools > .icon-button:active:not(:disabled) {
-  background: #ffffff2e;
+.status-dot[data-tone='warn'] {
+  background: var(--warn);
 }
 .pairing-panel {
   text-align: center;
@@ -670,11 +692,72 @@ summary {
   font-weight: 600;
   line-height: 1.1;
 }
-.finder {
-  margin-bottom: 8px;
+.finder h1 + p {
+  margin-top: 12px;
 }
-.finder-status {
-  padding: 18px 0;
+.finder > .error {
+  margin: 0 0 24px;
+}
+.finder .setup-illustration {
+  position: relative;
+}
+/* Rings spread from the phone only while it is really searching. */
+.is-searching::before,
+.is-searching::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border: 2px solid var(--purple);
+  border-radius: 50%;
+  opacity: 0;
+  animation: search 2.8s ease-out infinite;
+}
+.is-searching::after {
+  animation-delay: 1.4s;
+}
+@keyframes search {
+  from {
+    opacity: 0.45;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.found-babies {
+  margin-top: 28px;
+}
+.found-babies > .button {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 20px;
+  font-size: 17px;
+}
+.other-ways {
+  margin-top: 44px;
+  font-size: 14px;
+}
+.other-ways > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.other-ways > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 240ms var(--ease-out);
+}
+.other-ways[open] > summary::before {
+  transform: rotate(45deg);
+}
+.other-ways > summary::-webkit-details-marker {
+  display: none;
 }
 .found-baby {
   display: flex;
@@ -698,7 +781,7 @@ summary {
   flex-shrink: 0;
 }
 .code-form {
-  margin-top: 26px;
+  margin-top: 8px;
 }
 .code-form .button {
   width: 100%;
@@ -708,14 +791,14 @@ summary {
   padding: 12px 16px;
   border-radius: 14px;
   margin-bottom: 16px;
-  background: #f6e5e9;
-  color: #782f3d;
+  background: var(--error-bg);
+  color: var(--error-ink);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
 .notice {
-  background: #e9e2f1;
-  color: #514060;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
 }
 .scanner {
   margin-top: 24px;
@@ -854,6 +937,9 @@ summary {
     grid-template-columns: 1fr;
     gap: 24px;
   }
+  .baby-status {
+    margin-top: 4px;
+  }
   .monitor-layout:not(.is-paired) .baby-picture {
     max-width: 440px;
     width: 100%;
@@ -906,7 +992,7 @@ summary {
     top: 0;
     margin: 0 -22px;
     padding: 8px 22px 0;
-    background: #fbfaff;
+    background: var(--sheet);
     touch-action: none;
   }
   .sheet-handle {
@@ -915,7 +1001,7 @@ summary {
     height: 5px;
     margin: 0 auto 6px;
     border-radius: 3px;
-    background: #d6cee2;
+    background: var(--line-strong);
   }
   .brand {
     font-size: 22px;
@@ -926,6 +1012,16 @@ summary {
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
+  .monitor-layout.is-paired {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+    gap: 24px;
+  }
+  .is-paired .baby-status {
+    margin-top: 0;
+  }
+  .is-paired .video-frame {
+    max-height: calc(100svh - 130px);
+  }
   .shell.is-watching {
     padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
   }

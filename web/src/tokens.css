@@ -1,11 +1,82 @@
 :root {
   --paper: #f4f2f8;
+  --surface: #fff;
+  --sheet: #fbfaff;
   --ink: #342d43;
   --muted: #70677d;
   --purple: #6d5798;
+  --button: #6d5798;
+  --button-hover: #58437d;
   --lavender: #e8e0f2;
+  --lavender-press: #dfd4ee;
+  --surface-press: #f8f5fc;
+  --line: #e5dfed;
+  --line-strong: #c8bdd9;
+  --icon-tile: #ffffff66;
+  --on-mark: #fff;
   --green: #4b6e5c;
+  --good: #3f8a63;
+  --warn: #a8452f;
+  --error-bg: #f6e5e9;
+  --error-ink: #782f3d;
+  --notice-bg: #e9e2f1;
+  --notice-ink: #514060;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
+}
+/* Dark follows the phone's setting, and is always on while monitoring so no
+   screen lights up the room. Keep both blocks identical: light-dark() would
+   drop the older phones people reuse as a baby camera. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #15121c;
+    --surface: #211d2c;
+    --sheet: #1e1a28;
+    --ink: #ece7f4;
+    --muted: #a89fb8;
+    --purple: #b9a5e3;
+    --button: #7a63ad;
+    --button-hover: #8a73bd;
+    --lavender: #2b2440;
+    --lavender-press: #372e52;
+    --surface-press: #2a2538;
+    --line: #342d44;
+    --line-strong: #554a6d;
+    --icon-tile: #ffffff12;
+    --on-mark: #15121c;
+    --green: #8fc3a6;
+    --good: #6fcf9a;
+    --warn: #f0957f;
+    --error-bg: #3b1f28;
+    --error-ink: #f3bfc8;
+    --notice-bg: #2b2440;
+    --notice-ink: #d8cdea;
+    color-scheme: dark;
+  }
+}
+:root.is-dark {
+  --paper: #15121c;
+  --surface: #211d2c;
+  --sheet: #1e1a28;
+  --ink: #ece7f4;
+  --muted: #a89fb8;
+  --purple: #b9a5e3;
+  --button: #7a63ad;
+  --button-hover: #8a73bd;
+  --lavender: #2b2440;
+  --lavender-press: #372e52;
+  --surface-press: #2a2538;
+  --line: #342d44;
+  --line-strong: #554a6d;
+  --icon-tile: #ffffff12;
+  --on-mark: #15121c;
+  --green: #8fc3a6;
+  --good: #6fcf9a;
+  --warn: #f0957f;
+  --error-bg: #3b1f28;
+  --error-ink: #f3bfc8;
+  --notice-bg: #2b2440;
+  --notice-ink: #d8cdea;
+  color-scheme: dark;
 }

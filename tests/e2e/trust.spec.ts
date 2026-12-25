@@ -41,6 +41,7 @@ test('a link cannot contact a different relay until its servers are approved', a
     expect(contacted).toBe(0);
     // Pasted links and fragment-only navigation must enforce the same gate.
     await parent.getByRole('button', { name: /Parent unit/ }).click();
+    await parent.getByText('Not showing up?').click();
     await parent.getByText('Have a pairing link?', { exact: true }).click();
     await parent.getByLabel('Pairing link', { exact: true }).fill(link.href);
     await parent.getByRole('button', { name: 'Use pairing link', exact: true }).click();
